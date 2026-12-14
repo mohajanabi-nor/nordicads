@@ -419,15 +419,25 @@ def main() -> int:
         line = raw.rstrip("\n")
         # Keep it in the Actions log too, so a failed run is still diagnosable
         # from GitHub alone if Supabase was unreachable.
-        print(line, flush=True)
-        pending.append(line)
-        tail.append(line)
+        is_payload = False
 
         if line.startswith(CUSTOMERS_SENTINEL):
             customers_payload = line[len(CUSTOMERS_SENTINEL):]
+            is_payload = True
 
         if line.startswith(PRODUCTS_SENTINEL):
             products_payload = line[len(PRODUCTS_SENTINEL):]
+            is_payload = True
+
+        # The payload is posted to the dashboard below; shipping a copy into
+        # worker_job_logs (up to 4 MB a line, every 2 hours) is what filled the
+        # database. Log a one-line stub instead, here and in the Actions log.
+        if is_payload:
+            line = f"{line.split(' ', 1)[0]} <{len(line)} bytes, posted to dashboard>"
+
+        print(line, flush=True)
+        pending.append(line)
+        tail.append(line)
 
         if "drop written:" in line:
             m = DROP_LINE.search(line)
